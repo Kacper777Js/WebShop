@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <title>Rejestracja</title>
+    <link rel="stylesheet" href="../public/static/login.css">
+    <style>
+        body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-image: url(../images/ChatGPT\ Image\ 15\ gru\ 2025\,\ 16_35_39.png);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.container {
+  display: flex;
+  text-align: center;
+  justify-content: center;
+  width: 400px;
+  height: 500px;
+  border: 1px solid #000;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+  transition: transform 0.3s ease, box-shadom 0.3s ease;
+}
+.container:hover {
+    transform: translateY(-10px);
+}
+
+.box {
+  display: flex;
+  flex-direction: column; 
+  gap: 12px;              
+  width: 300px;
+}
+
+input, button {
+  padding: 10px;
+  font-size: 16px;
+}
+
+button {
+  cursor: pointer;
+}
+.register, .login{
+    float: left
+}
+input {
+    border-radius: 10px;
+    border: none;
+}
+a {
+    text-decoration: none;
+    color: rgb(0, 0, 133);
+}
+a:hover {
+    color: rgb(93, 38, 105);
+}
+.btn {
+    border: none;
+    border-radius: 10px;
+    background-color: rgb(0, 104, 188);
+}
+.btn:hover {
+    background-color: blue;
+    transition: 0.3s;
+}
+input:hover {
+    border-style: double;
+}
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="box">
+        <h1>Rejestracja</h1>
+        <input type="email" id="email" placeholder="E-mail">
+        <input type="password" id="password" placeholder="Hasło">
+        <p><a href="login.html" class="login">Masz już konto? Zaloguj się</a></p>
+        <button class="btn" id="registerBtn">Zarejestruj się</button>
+    </div>
+</div>
+
+<script>
+
+async function hashPassword(password) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(password);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+
+document.getElementById('registerBtn').addEventListener('click', async function () {
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value.trim();
+
+    if (!email || !password) {
+        alert("Wypełnij wszystkie pola!");
+        return;
+    }
+
+
+    let users = JSON.parse(localStorage.getItem("users")) || [];
+
+
+    if (users.some(u => u.email === email)) {
+        alert("Użytkownik już istnieje!");
+        return;
+    }
+
+
+    const passwordHash = await hashPassword(password);
+
+
+    users.push({ email, password: passwordHash });
+    localStorage.setItem("users", JSON.stringify(users));
+
+    alert("Rejestracja zakończona! Przekierowanie do logowania...");
+    window.location.href = "login.html";
+});
+</script>
+
+</body>
+</html>

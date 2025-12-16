@@ -1,0 +1,52 @@
+[
+  {
+    "id": 1765889021410,
+    "user": "guest",
+    "customer": {
+      "name": "Kacper Makuch",
+      "email": "opalclownfan@gmail.com",
+      "street": "sloneczna 10",
+      "city": "kielce",
+      "postcode": "26-200",
+      "phone": "666578219"
+    },
+    "cart": [
+      {
+        "id": "1",
+        "name": "Koszulka Nike",
+        "price": 129.99,
+        "quantity": 1
+      }
+    ],
+    "total": "129.99",
+    "createdAt": "2025-12-16T12:43:41.410Z"
+  },
+  {
+    "id": 1765889308820,
+    "user": "guest",
+    "customer": {
+      "name": "Kacper Makuch",
+      "email": "opalclownfan@gmail.com",
+      "street": "sloneczna 10",
+      "city": "kielce",
+      "postcode": "26-200",
+      "phone": "666578219"
+    },
+    "cart": [
+      {
+        "id": "1",
+        "name": "Koszulka Nike",
+        "price": 129.99,
+        "quantity": 1
+      },
+      {
+        "id": "2",
+        "name": "Spodnie Bershka",
+        "price": 159.49,
+        "quantity": 1
+      }
+    ],
+    "total": "289.48",
+    "createdAt": "2025-12-16T12:48:28.820Z"
+  }
+]
