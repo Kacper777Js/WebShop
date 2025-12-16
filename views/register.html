@@ -76,55 +76,19 @@ input:hover {
 <body>
 
 <div class="container">
-    <div class="box">
+    <form id="registerForm" class="box">
         <h1>Rejestracja</h1>
-        <input type="email" id="email" placeholder="E-mail">
-        <input type="password" id="password" placeholder="Hasło">
+        <input type="email" name="email" placeholder="E-mail" required>
+        <input type="password" name="password" placeholder="Hasło" required>
+        <input type="password" name="confirm" placeholder="Powtórz hasło" required>
         <p><a href="login.html" class="login">Masz już konto? Zaloguj się</a></p>
-        <button class="btn" id="registerBtn">Zarejestruj się</button>
-    </div>
+        <button type="submit" class="btn">Zarejestruj się</button>
+        <div id="error" style="color:red;"></div>
+    </form>
 </div>
 
-<script>
+<script type="module" src="/js/register.js"></script>
 
-async function hashPassword(password) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(password);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-
-document.getElementById('registerBtn').addEventListener('click', async function () {
-    const email = document.getElementById('email').value.trim();
-    const password = document.getElementById('password').value.trim();
-
-    if (!email || !password) {
-        alert("Wypełnij wszystkie pola!");
-        return;
-    }
-
-
-    let users = JSON.parse(localStorage.getItem("users")) || [];
-
-
-    if (users.some(u => u.email === email)) {
-        alert("Użytkownik już istnieje!");
-        return;
-    }
-
-
-    const passwordHash = await hashPassword(password);
-
-
-    users.push({ email, password: passwordHash });
-    localStorage.setItem("users", JSON.stringify(users));
-
-    alert("Rejestracja zakończona! Przekierowanie do logowania...");
-    window.location.href = "login.html";
-});
-</script>
 
 </body>
 </html>

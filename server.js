@@ -1,130 +1,101 @@
+require("dotenv").config();
 const express = require("express");
 const bodyParser = require("body-parser");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
-const nodemailer = require("nodemailer");
-const Database = require("better-sqlite3");
 const path = require("path");
+const sqlite3 = require("sqlite3").verbose();
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
 
 const app = express();
-const PORT = 3000;
-
-// Baza danych
-const db = new Database(path.join(__dirname, "data/shop.db"));
-
-// Tworzenie tabeli orders jeśli nie istnieje
-db.prepare(`
-CREATE TABLE IF NOT EXISTS orders (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user TEXT,
-  customer_name TEXT,
-  customer_email TEXT,
-  customer_street TEXT,
-  customer_city TEXT,
-  customer_postcode TEXT,
-  customer_phone TEXT,
-  cart TEXT,
-  total TEXT,
-  createdAt TEXT
-)
-`).run();
+const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(bodyParser.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(helmet());
+app.use(bodyParser.json());
 app.use(express.static("public"));
 app.use(session({
-    secret: "supersecretkey",
+    secret: process.env.SESSION_SECRET || "supersecretkey",
     resave: false,
     saveUninitialized: true
 }));
+app.use(rateLimit({ windowMs: 15*60*1000, max: 100 }));
 
-// Strony HTML
-app.get("/", (req, res) => res.sendFile(path.join(__dirname, "views/shop1.html")));
-app.get("/views/:page", (req, res) => {
-    const filePath = path.join(__dirname, "views", req.params.page);
-    res.sendFile(filePath);
+// Połączenie z bazą danych
+const db = new sqlite3.Database(path.join(__dirname, "data/shop.db"), (err) => {
+    if(err) throw err;
+    console.log("Połączono z bazą danych SQLite.");
 });
 
-// ENDPOINT dodania zamówienia
-app.post("/api/order", async (req, res) => {
+// Tworzenie tabel
+db.run(`
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT UNIQUE,
+    password TEXT
+)
+`);
+
+db.run(`
+CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user TEXT,
+    customer_name TEXT,
+    customer_email TEXT,
+    customer_street TEXT,
+    customer_city TEXT,
+    customer_postcode TEXT,
+    customer_phone TEXT,
+    cart TEXT,
+    total TEXT,
+    createdAt TEXT
+)
+`);
+
+// Strony HTML
+app.get("/views/:page", (req, res) => {
+    res.sendFile(path.join(__dirname, "views", req.params.page));
+});
+
+// 🔹 Rejestracja
+app.post("/api/register", async (req, res) => {
+    const { email, password } = req.body;
+    if(!email || !password) return res.json({ success: false, message: "Wypełnij wszystkie pola" });
+
     try {
-        const order = req.body;
-        if(!order.cart || order.cart.length === 0) {
-            return res.status(400).json({ success: false, message: "Koszyk pusty" });
-        }
-
-        const stmt = db.prepare(`
-            INSERT INTO orders 
-            (user, customer_name, customer_email, customer_street, customer_city, customer_postcode, customer_phone, cart, total, createdAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `);
-
-        const info = stmt.run(
-            req.session.user?.email || "guest",
-            order.customer.name,
-            order.customer.email,
-            order.customer.street,
-            order.customer.city,
-            order.customer.postcode,
-            order.customer.phone,
-            JSON.stringify(order.cart),
-            order.total,
-            new Date().toISOString()
-        );
-
-        const orderId = info.lastInsertRowid;
-
-        // Wysyłka maila
-        const transporter = nodemailer.createTransport({
-            service: "gmail",
-            auth: {
-                user: "opalclownfan@gmail.com",
-                pass: "bsgh mpcr iolb tfjw"
-            }
+        const hashed = await bcrypt.hash(password, 10);
+        db.run(`INSERT INTO users (email, password) VALUES (?, ?)`, [email, hashed], function(err){
+            if(err) return res.json({ success: false, message: "Użytkownik już istnieje lub błąd bazy" });
+            res.json({ success: true });
         });
-
-        const mailOptions = {
-            from: "opalclownfan@gmail.com",
-            to: order.customer.email,
-            subject: `Potwierdzenie zamówienia #${orderId}`,
-            html: `
-                <h2>Dziękujemy za zamówienie!</h2>
-                <p>Twoje zamówienie zostało przyjęte. ID: ${orderId}</p>
-                <p><strong>Dane do wysyłki:</strong><br>
-                ${order.customer.name}<br>
-                ${order.customer.street}<br>
-                ${order.customer.city}, ${order.customer.postcode}<br>
-                Telefon: ${order.customer.phone}</p>
-                <p><strong>Produkty:</strong></p>
-                <ul>
-                    ${order.cart.map(i => `<li>${i.name} x ${i.quantity} = ${i.price*i.quantity} PLN</li>`).join("")}
-                </ul>
-                <p>Łączna kwota: ${order.total} PLN</p>
-            `
-        };
-
-        transporter.sendMail(mailOptions, (err, info) => {
-            if(err) console.error("Błąd wysyłki maila:", err);
-            else console.log("Mail wysłany:", info.response);
-        });
-
-        res.json({ success: true, orderId });
-
     } catch(err) {
         console.error(err);
-        res.status(500).json({ success: false, message: "Błąd serwera" });
+        res.json({ success: false, message: "Błąd serwera" });
     }
 });
 
-// Endpoint pobrania zamówienia po ID
-app.get("/api/order/:id", (req, res) => {
-    const id = req.params.id;
-    const stmt = db.prepare("SELECT * FROM orders WHERE id = ?");
-    const order = stmt.get(id);
-    if(!order) return res.json({ success: false });
-    order.cart = JSON.parse(order.cart);
-    res.json({ success: true, order });
+// 🔹 Logowanie
+app.post("/api/login", (req, res) => {
+    const { email, password } = req.body;
+    if(!email || !password) return res.json({ success: false, message: "Wypełnij wszystkie pola" });
+
+    db.get(`SELECT * FROM users WHERE email = ?`, [email], async (err, user) => {
+        if(err) return res.json({ success: false, message: "Błąd serwera" });
+        if(!user) return res.json({ success: false, message: "Nieprawidłowy login lub hasło" });
+
+        const match = await bcrypt.compare(password, user.password);
+        if(!match) return res.json({ success: false, message: "Nieprawidłowy login lub hasło" });
+
+        req.session.user = { id: user.id, email: user.email };
+        res.json({ success: true });
+    });
+});
+
+// 🔹 Wylogowanie
+app.post("/api/logout", (req,res) => {
+    req.session.destroy();
+    res.json({ success: true });
 });
 
 app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
